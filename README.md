@@ -1,0 +1,212 @@
+> 📡 **free trading signals — daily picks** · [open →](https://194-242-56-10.sslip.io/m/gh)
+
+<div align="center">
+
+<p align="center">
+  <img src="assets/logo_text.png" alt="LightningRL" width="420">
+</p>
+
+<h3>Breaking the Accuracy–Parallelism Trade-off of Block-wise dLLMs via Reinforcement Learning</h3>
+
+<p>
+<b>Yanzhe Hu</b><sup>1,2</sup>, <b>Yijie Jin</b><sup>1</sup>, <b>Pengfei Liu</b><sup>1</sup>, <b>Kai Yu</b><sup>1</sup>, <b>Zhijie Deng</b><sup>1,†</sup>
+</p>
+
+<p>
+<sup>1</sup>Shanghai Jiao Tong University    <sup>2</sup>Huazhong University of Science and Technology
+</p>
+
+<p>
+<sup>†</sup>Corresponding author
+</p>
+
+</div>
+
+<p align="center">
+  <a href="https://sjtu-deng-lab.github.io/LightningRL">
+    <img src="https://img.shields.io/badge/Website-LightningRL-purple.svg" alt="ICML 2026"/>
+  </a>
+  <a href="https://arxiv.org/pdf/2603.13319">
+    <img src="https://img.shields.io/badge/arXiv-Paper-b31b1b.svg" alt="Paper on arXiv"/>
+  </a>
+  <a href="https://github.com/SJTU-DENG-Lab/LightningRL">
+    <img src="https://img.shields.io/badge/GitHub-Code-black.svg?logo=github" alt="GitHub Code"/>
+  </a>
+  <a href="https://huggingface.co/collections/SJTU-DENG-Lab/lightingrl">
+    <img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-yellow.svg" alt="Hugging Face Model"/>
+  </a>
+</p>
+
+<p align="center">
+  <img src="assets/figure1.png" alt="Benchmark accuracy, average TPF, and average AUP for LightningRL and baselines" width="750">
+</p>
+
+---
+
+## TL;DR
+
+We introduce **LightningRL**, a reinforcement learning framework that breaks the accuracy–parallelism trade-off of block-wise diffusion Large Language Models (dLLMs). LightningRL optimizes speed and generation quality at the same time through three key modifications to GRPO: **per-reward decoupled normalization**, **token-level NLL regularization**, and **TPF-aware filtering**. On SDAR-8B with a block size of 32, LightningRL achieves **7.32** average TPF, **437.8** average AUP, and **71.1%** average accuracy across four math and code benchmarks.
+
+## Highlights
+
+- **Parallel Decoding** reaches up to **11.10** tokens per forward on MBPP.
+- **Three Key Innovations**: Per-reward decoupled normalization, token-level NLL loss, and TPF-aware filtering work together to stabilize multi-objective RL training.
+- **Evaluation Benchmarks** cover GSM8K, the full 5,000-problem MATH test split, MBPP, and HumanEval.
+- **Wall-Clock Speed** reaches **336.0** TPS for GSM8K on a single H100 GPU—**3.2×** the SDAR baseline.
+
+## Method
+
+We propose a post-training approach for pre-trained block-wise dLLMs that directly optimizes the speed–quality frontier. Our core insight is that the model does not need to decode aggressively along every sampling trajectory; instead, it should find several highly parallelizable trajectories that can still yield correct results. We formulate this as a reinforcement learning problem using the GRPO framework with three key modifications:
+
+<p align="center">
+  <img src="assets/figure2.png" alt="LightningRL Overview" width="750">
+</p>
+
+- **Per-Reward Decoupled Normalization**: Normalizes each reward component independently within the group, preventing signal collapse when accuracy and speed rewards of different scales are combined.
+- **Token-Level NLL Regularization**: Applies dense, token-factorized supervision on correct trajectories, anchoring the policy toward correctness and preventing drift into fast-but-incorrect modes.
+- **TPF-Aware Filtering**: Dynamically selects prompts whose sampled trajectories exhibit diverse levels of parallelism, maintaining meaningful learning signals and improving sample efficiency
+
+## Performance
+
+### LightningRL vs RL Methods
+
+LightningRL achieves the highest TPF and AUP across all four benchmarks in Table 1. Accuracy for every method is averaged over four runs per benchmark.
+
+<p align="center">
+  <img src="assets/table1.png" alt="Table 1: LightningRL vs RL Methods" width="750">
+</p>
+
+### Full Comparison with Baselines
+
+LightningRL-8B-b32 reaches **437.8** average AUP, compared with **211.2** for SDAR-8B-b32 at comparable average accuracy. Accuracy and TPF for the cited baselines follow [d3LLM](https://arxiv.org/abs/2601.07568).
+
+<p align="center">
+  <img src="assets/table2.png" alt="Table 2: Full Comparison" width="750">
+</p>
+
+### Wall-Clock Speed (H100 GPUs)
+
+On GSM8K, LightningRL achieves **336.0** TPS and **90.3%** accuracy on a single H100 GPU. SDAR reaches **105.6** TPS and **88.9%** accuracy.
+
+<p align="center">
+  <img src="assets/table7.png" alt="Table 7: Wall-Clock Speed" width="750">
+</p>
+
+## Quick Start
+
+### Installation
+
+```bash
+git clone https://github.com/SJTU-DENG-Lab/LightningRL.git
+cd LightningRL
+
+uv sync
+source .venv/bin/activate
+```
+
+### RL Training
+
+LightningRL post-training on SDAR-8B-b32:
+
+```bash
+scripts/train_rl.sh
+```
+
+### Evaluation
+
+```bash
+scripts/eval.sh
+```
+
+## ⚙️ Data
+
+You can navigate to `./data` to download datasets for evaluation and training:
+
+```bash
+cd data
+python download_data.py --dataset MATH500
+python download_data.py --dataset MATH_train
+cd ..
+```
+
+After downloading the data, select (or create) a config file in `./configs` to specify the dataset paths and training settings.
+
+Or you can simply download all the data needed using the following command:
+
+```bash
+scripts/download_data.sh
+```
+
+### Configuration Guide for `lightningrl.yaml`
+
+To ensure a smooth training process, please pay close attention to the following configuration requirements in your `lightningrl.yaml` file:
+
+#### 1. Experiment Project Name
+
+The `project` field within the `experiment` block must match the filename of your configuration file:
+
+```yaml
+experiment:
+    project: "lightningrl"  # Should match the config filename (e.g., lightningrl.yaml)
+```
+
+#### 2. Model Paths
+
+The `model` block requires absolute paths for model checkpoints to ensure proper loading:
+
+* **`pretrained_model`**: Must be set to the **absolute path** of your pre-trained model.
+* **`value_base_model`**: This field is associated with `use_value_model` in the `training` block. If `use_value_model` is set to `True`, this field must be populated.
+  * *Note:* Currently, the value model does not actively participate in training; it is provided as an optional component to facilitate experimentation and reproducibility.
+
+```yaml
+model:
+    pretrained_model: "/absolute/path/to/your/pretrained_model"
+    value_base_model: "/absolute/path/to/your/value_base_model"
+```
+
+#### 3. Training Controls
+
+Ensure your training flags are configured correctly:
+
+```yaml
+training:
+    # Set to True if using a value model for exploration;
+    # otherwise, keep as False to skip value model loading.
+    use_value_model: False
+```
+
+## Acknowledgement
+
+We would like to express our gratitude to the following works for providing important foundations and inspiration:
+
+[SDAR](https://github.com/JetAstra/SDAR), [dLLM-RL](https://github.com/Gen-Verse/dLLM-RL), [Block Diffusion](https://arxiv.org/abs/2503.09573), [DiRL](https://github.com/OpenMOSS/DiRL), [LMDeploy](https://github.com/InternLM/lmdeploy).
+
+## Contact
+
+For any issues or inquiries, please feel free to open an issue in this repository. For further questions, you can contact us via email:
+
+- **Yanzhe Hu**: yanzhehu@hust.edu.cn
+- Yijie Jin: drewjin0827@gmail.com
+
+## Citation
+
+If you find our work helpful, please consider citing:
+
+```bibtex
+@misc{hu2026lightningrlbreakingaccuracyparallelismtradeoff,
+      title={LightningRL: Breaking the Accuracy-Parallelism Trade-off of Block-wise dLLMs via Reinforcement Learning}, 
+      author={Yanzhe Hu and Yijie Jin and Pengfei Liu and Kai Yu and Zhijie Deng},
+      year={2026},
+      eprint={2603.13319},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG},
+      url={https://arxiv.org/abs/2603.13319}, 
+}
+```
+
+
+---
+
+### 📡 Follow
+
+free trading signals — daily picks → https://194-242-56-10.sslip.io/m/gh
